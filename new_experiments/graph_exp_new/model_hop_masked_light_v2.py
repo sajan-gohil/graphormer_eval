@@ -792,6 +792,14 @@ class HopMaskedMHA(nn.Module):
                 base = torch.nan_to_num(F.softmax(s0, dim=-1), nan=0.0)
                 self.routing_observer(attn.detach(), base, valid, node_mask)
 
+        # Optional frozen attention intervention, evaluation only.
+        # attn: B,H,N,N after softmax and before either value contraction.
+        intervention = getattr(self, "frozen_attn_intervention", None)
+        if intervention is not None:
+            if self.training:
+                raise RuntimeError("Frozen attention intervention is eval-only")
+            attn = intervention(attn, per_head_mask, node_mask)
+
         if self.training and self.attn_drop.p > 0:
             p = self.attn_drop.p
             allowed = (per_head_mask
